@@ -11,7 +11,7 @@
 | Admin (you) | Create lenders and logins; see contact and audit logs | Browse borrower records, loans or phone numbers |
 | Lender | Upload CSV; see own loans, agents and contact history; assign loans; pause a loan | See another lender's data; look up phone numbers in Duezy |
 | Agent | See assigned loans; start a contact; record the outcome | See unassigned loans; get a phone number outside contact hours |
-| Borrower | See own loans; check a caller's code | See agent notes or anyone else's loans |
+| Borrower | See own loans; check a caller's code; see every contact attempt on their loans and dispute one | See agent notes or anyone else's loans |
 
 ## Features, in build order
 
@@ -19,7 +19,7 @@
 1. **CSV upload.** The lender uploads a file, sees errors by row, then confirms. Uploading the same loan number again updates that loan. Columns: `borrower_ref, borrower_name, phone, loan_number, principal, outstanding, overdue, next_due_date`.
 2. **Lender dashboard.** Total outstanding, total overdue, a loan list with filters, agent assignment, recent contacts.
 3. **Agent screen and contact-hours block.** The agent presses "Start contact". From 8:00 am until just before 7:00 pm IST, Duezy logs it and shows the number. At any other time it refuses, logs the refusal, and shows no number.
-4. **Borrower page and caller check.** Shows the borrower's loans and a box for the caller's code.
+4. **Borrower page and caller check.** Shows the borrower's loans, a box for the caller's code, and a log of every contact attempt with a Dispute button.
 5. **Installable app.** Add to home screen, with an offline message.
 
 ## How the caller check works
@@ -35,6 +35,10 @@ The caller gives the code, never the borrower. Borrowers should not learn to rea
 The database enforces it using its own clock, so changing a phone's time or bypassing the screen does not help. No user can look up phone numbers directly.
 
 **Limit:** Duezy cannot stop an agent who has already seen a number from dialling it later on their own phone, or a lender from using their original CSV. Closing that gap needs calls routed through a paid telephony provider.
+
+## How the contact log and disputes work
+
+The borrower sees the time, channel, agent, lender, loan and outcome of every contact Duezy allowed. Refused attempts are not shown, because no contact took place. Each contact can be disputed once, with a reason and optional details. The lender and admin see disputes; the agent does not, so a borrower can report one safely.
 
 ## Not in v1
 
@@ -55,4 +59,5 @@ Have a lawyer check the current RBI recovery rules and the DPDP Act. The 8 am to
 - All four test logins see only what the table above allows.
 - A 500-row CSV imports, with bad rows reported by number.
 - Contact is refused at 7:59 am and 7:00 pm IST, and allowed at 8:00 am and 6:59 pm.
+- A borrower sees every contact on their own loans, can dispute one, and never sees agent notes.
 - A genuine code verifies once; wrong, reused and expired codes fail.
