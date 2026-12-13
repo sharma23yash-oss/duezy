@@ -1,0 +1,25 @@
+# secrets: never commit keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# dependencies and build output
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+
+# local tools
+supabase/.temp/
+supabase/.branches/
+.vercel/
+.DS_Store
+npm-debug.log*
+
+# uploaded borrower files must never be committed
+*.csv
+!samples/*.csv
