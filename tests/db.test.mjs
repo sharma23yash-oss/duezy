@@ -69,6 +69,20 @@ for(const [w,id,e] of [['lender',L1,1],['other lender',L2,0],['admin',AD,1],['ag
 r=await as(B1,`insert into contact_disputes(contact_attempt_id,org_id,raised_by,reason) values('${c4.attempt_id}','${O1}','${B1}','other')`);ok('cannot write disputes directly',String(r).includes('denied'),r)
 for(const f of ['my_contact_log()',`dispute_contact('${c5.attempt_id}','other')`]){r=await as('',`select ${f}`,'anon');ok(`signed-out denied ${f.split('(')[0]}`,String(r).includes('denied'),r)}
 await as(L1,`update loans set status='paused' where id='${N1}'`);r=await call(A1,N1);ok('paused loan refused',r.reason==='loan_not_active',r)
+// CSV import
+await db.exec(`update loans set status='paused', assigned_agent_id='${A1}' where id='${N1}'`)
+const row=(loan,ref,x={})=>({loan_number:loan,borrower_ref:ref,borrower_name:'New '+ref,phone:'+910000000099',principal_paise:500,outstanding_paise:400,overdue_paise:50,next_due_date:'2027-01-05',...x})
+const imp=async(id,rows,errs=[])=>{const r=await as(id,`select import_loans('t.csv','${JSON.stringify(rows)}','${JSON.stringify(errs)}') x`);return Array.isArray(r)?r[0].x:r}
+for(const [w,id] of [['agent',A1],['borrower',B1],['admin',AD]]){r=await imp(id,[row('X1','x1')]);ok(`${w} cannot import`,String(r).startsWith('ERR'),r)}
+r=await imp(L1,[row('D1','r1'),row('X1','x1'),row('X2','x1',{next_due_date:null})],[{row:5,problems:['bad']}]);ok('import adds, updates and counts',r.created===2&&r.updated===1&&r.skipped===1,r)
+r=(await db.query(`select * from loans where id='${N1}'`)).rows[0];ok('update keeps agent and status',Number(r.outstanding_paise)===400&&r.status==='paused'&&r.assigned_agent_id===A1,r)
+ok('one borrower for two loans',(await cnt(L1,`borrowers where external_ref='x1'`))===1)
+ok('same loan number at another lender untouched',(await imp(L2,[row('X1','x1')])).created===1&&(await cnt(L1,`loans where loan_number='X1'`))===1)
+const before=await cnt(L1,'loans')
+for(const [w,rows] of [['loan of another borrower',[row('Y1','y1'),row('D1','x1')]],['overdue above outstanding',[row('Y1','y1',{overdue_paise:401})]],['bad phone',[row('Y1','y1',{phone:'123'})]],['repeated loan',[row('Y1','y1'),row('Y1','y1')]],['empty list',[]]]){r=await imp(L1,rows);ok(`${w}: refused, nothing saved`,String(r).startsWith('ERR')&&(await cnt(L1,'loans'))===before&&(await cnt(L1,`borrowers where external_ref='y1'`))===0,r)}
+r=await as(L1,`select * from existing_loans(array['D1','D2','nope'])`);ok('existing_loans shows own lender only',r.length===1&&r[0].borrower_ref==='r1',r)
+ok('lender sees own imports only',(await cnt(L1,'csv_imports'))===1&&(await cnt(L2,'csv_imports'))===1&&(await cnt(A1,'csv_imports'))===0)
+for(const f of [`import_loans('a','[]','[]')`,`existing_loans(array['D1'])`]){r=await as('',`select ${f}`,'anon');ok(`signed-out denied ${f.split('(')[0]}`,String(r).includes('denied'),r)}
 await db.exec(`update profiles set active=false where id='${L1}'`);ok('deactivated login sees no loans',(await cnt(L1,'loans'))===0)
 console.log(`${n-bad}/${n} passed`)
 process.exit(bad?1:0)

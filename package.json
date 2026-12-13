@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
+    "test:csv": "node --test tests/csv.test.mjs",
     "test:db": "node tests/db.test.mjs",
     "seed": "node --env-file=.env.local scripts/seed.mjs"
   },
@@ -15,6 +16,7 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "next": "^16.5.1",
+    "papaparse": "^5.7.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1"
@@ -22,6 +24,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^26.6.12",
+    "@types/papaparse": "^5.5.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "typescript": "^7.0.2"

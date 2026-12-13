@@ -23,7 +23,15 @@ All use `TEST_USER_PASSWORD` from `.env.local`.
 | agent@duezy.test | `/agent` | 2 |
 | borrower@duezy.test | `/borrower` | 1 |
 
+The counts are for a fresh setup. Uploading the sample files raises the lender's.
+
+## Sample files
+
+- `samples/sample-loans.csv`: 10 valid loans, one of which updates DEMO-1001.
+- `samples/sample-loans-with-errors.csv`: 2 valid loans and 7 rows with different problems.
+
 ## Checks
 
+- `npm run test:csv` tests how CSV files are read.
 - `npm run test:db` tests the access rules and contact hours. It needs no Supabase project.
 - `npm run typecheck` and `npm run build`
