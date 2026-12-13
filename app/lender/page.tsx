@@ -6,12 +6,12 @@ import { requireRole } from '@/lib/auth'
 import { formatIst, formatPaise } from '@/lib/format'
 import { CHANNEL, DISPUTE_REASON, OUTCOME, STATUS } from '@/lib/labels'
 import { createClient } from '@/lib/supabase/server'
+import { UUID } from '@/lib/uuid'
 import { LoanTable, type Agent, type Loan } from './loan-table'
 
 export const metadata = { title: 'Lender dashboard - Duezy' }
 
 const PAGE_SIZE = 25
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 type Summary = {
   open_loans: number
