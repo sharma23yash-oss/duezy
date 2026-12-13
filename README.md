@@ -1,6 +1,6 @@
 # Duezy
 
-Dues made easy: loan collections for Indian lenders. See [the v1 spec](docs/SPEC.md). Made-up data only.
+Dues made easy: loan collections for Indian lenders. See [the v1 spec](docs/SPEC.md) and [progress so far](docs/PROGRESS.md). Made-up data only.
 
 ## Set up
 
