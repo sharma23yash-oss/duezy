@@ -1,0 +1,29 @@
+# Duezy
+
+Dues made easy: loan collections for Indian lenders. See [the v1 spec](docs/SPEC.md). Made-up data only.
+
+## Set up
+
+1. Create a free Supabase project.
+2. In its SQL Editor, run each file in `supabase/migrations/` once, in filename order.
+3. Turn off "Allow new users to sign up" in the Authentication settings.
+4. `cp .env.example .env.local`, then fill in `.env.local`. Git ignores this file. Never commit keys.
+5. `npm install`
+6. `npm run seed` creates the test logins and made-up loans.
+7. `npm run dev`, then open http://localhost:3000
+
+## Test logins
+
+All use `TEST_USER_PASSWORD` from `.env.local`.
+
+| Email | Opens | Loans visible |
+|---|---|---|
+| admin@duezy.test | `/admin` | 0, by design |
+| lender@duezy.test | `/lender` | 3 |
+| agent@duezy.test | `/agent` | 2 |
+| borrower@duezy.test | `/borrower` | 1 |
+
+## Checks
+
+- `npm run test:db` tests the access rules and contact hours. It needs no Supabase project.
+- `npm run typecheck` and `npm run build`
