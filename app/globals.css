@@ -145,6 +145,12 @@ select { min-height: 44px; }
 .contact-card .code { letter-spacing: 0.05em; }
 .contact-card p:last-child { margin: 0; }
 
+/* borrower page */
+input.code { width: 11rem; font-size: 1.25rem; letter-spacing: 0.1em; }
+.hint { margin: 1rem 0 0; font-weight: 600; }
+.dispute { margin-top: 0.75rem; }
+.notice.disputed { margin-top: 0.75rem; }
+
 /* tables and messages */
 .table-wrap { overflow-x: auto; margin-bottom: 1rem; }
 table { width: 100%; border-collapse: collapse; background: var(--card); }

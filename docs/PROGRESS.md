@@ -9,24 +9,24 @@ Confirmed working on the real Supabase project:
 - **Setup and login:** one test account per role, each seeing only its own data.
 - **CSV upload:** row checks, preview, import, past uploads, and two sample files.
 - **Lender dashboard:** totals, and assigning loans to an agent.
-- **Contact-hours block:** a contact was refused at night.
+- **Contact-hours block:** a contact was refused at night, and the agent screen showed no phone number.
 
 Also done, tested locally only:
 
 - **Agent screen:** assigned loans with search, starting a contact, phone number and caller code, recording the outcome.
+- **Borrower page:** loans, caller code check, contact log with a Dispute button.
 - **Theme:** deep green, with sapphire blue for links and keyboard focus.
-- **Database rules, no screens yet:** the borrower's caller check, contact log and disputes. Covered by `npm run test:db`, not yet tried on real Supabase.
 
 ## Still to test on real Supabase
 
 - [ ] Daytime contact, between 8 am and 7 pm IST: it is allowed and appears under Recent contacts.
 - [ ] Pause a loan: contact is refused, then allowed again after Resume.
-- [ ] Agent screen.
+- [ ] Agent screen by day: phone number, caller code and saving an outcome.
+- [ ] Borrower page: caller check, contact log and a dispute. Needs a daytime contact first.
 
 ## Next
 
-1. **Borrower page:** loans, caller check, contact log with a Dispute button.
-2. **Installable app:** add to home screen, offline message.
+1. **Installable app:** add to home screen, offline message.
 
 ## Remember
 
