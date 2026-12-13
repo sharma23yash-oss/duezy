@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b4a35">
+  <title>You are offline - Duezy</title>
+  <style>
+    body { margin: 0; background: #f4f8f6; color: #14241d; font: 1rem/1.5 system-ui, sans-serif; }
+    header { padding: 0.9rem 1.25rem; background: #0b4a35; color: #fff; font-size: 1.25rem; font-weight: 700; }
+    main { max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem; }
+    h1 { margin: 0 0 0.5rem; font-size: 1.75rem; line-height: 1.2; }
+    button {
+      min-height: 44px; margin-top: 0.5rem; padding: 0 1rem; border: 0; border-radius: 6px;
+      background: #0b4a35; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid #0f52ba; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header>Duezy</header>
+  <main>
+    <h1>You are offline</h1>
+    <p>Duezy needs the internet to show your loans. Check your connection, then try again.</p>
+    <p>If someone is calling about a loan, do not share details or pay until you can check their code.</p>
+    <button onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>
