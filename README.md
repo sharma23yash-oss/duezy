@@ -32,6 +32,7 @@ The counts are for a fresh setup. Uploading the sample files raises the lender's
 
 ## Checks
 
+- `npm run demo:contact` logs a made-up contact on DEMO-1001 as the test agent. It is refused outside 8 am to 7 pm IST.
 - `npm run test:csv` tests how CSV files are read.
 - `npm run test:db` tests the access rules and contact hours. It needs no Supabase project.
 - `npm run typecheck` and `npm run build`

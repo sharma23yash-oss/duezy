@@ -30,8 +30,11 @@ r=await as('',`select verify_caller('1')`,'anon');ok('signed-out denied function
 r=await as(A1,`update profiles set role='admin' where id='${A1}'`);ok('cannot change own role',String(r).includes('denied'),r)
 r=await as(L1,`update loans set status='paused' where id='${N2}' returning id`);ok('lender cannot edit other lender loan',r.length===0,r)
 r=await as(L1,`update loans set outstanding_paise=0 where id='${N1}'`);ok('lender cannot edit amounts directly',String(r).includes('denied'),r)
-r=await as(L1,`update loans set assigned_agent_id='${A2}' where id='${N1}'`);ok('cannot assign another lender agent',String(r).includes('foreign key'),r)
-ok('lender can assign own agent',(await as(L1,`update loans set assigned_agent_id='${A3}' where id='${N3}' returning id`)).length===1)
+const asg=async(id,ids,ag)=>{const r=await as(id,`select assign_loans('{${ids}}',${ag?`'${ag}'`:'null'}) x`);return Array.isArray(r)?r[0].x:r}
+r=await as(L1,`update loans set assigned_agent_id='${A3}' where id='${N1}'`);ok('agent cannot be changed without assign_loans',String(r).includes('denied'),r)
+for(const [w,id,ids,ag] of [['another lender agent',L1,[N1],A2],['a non-agent',L1,[N1],L1],['by an agent',A1,[N1],A1],['no loans',L1,[],A1]]){r=await asg(id,ids,ag);ok(`assign refused: ${w}`,String(r).startsWith('ERR'),r)}
+r=await asg(L1,[N3,N2],A3);ok('assign changes own loans only',r===1&&(await cnt(A3,'loans'))===1,r)
+ok('assignment is logged',(await cnt(L1,"audit_log where action='loans_assigned'"))===1)
 const call=async(id,l)=>{const r=await as(id,`select start_contact('${l}','call') x`);return Array.isArray(r)?r[0].x:r}
 const ver=async(id,c)=>{const r=await as(id,`select verify_caller('${c}') x`);return Array.isArray(r)?r[0].x:r}
 for(const [t,e] of [['07:59:59',false],['08:00:00',true],['18:59:59',true],['19:00:00',false],['23:30:00',false]]){await clock('2026-12-14 '+t);r=await call(A1,N1);ok(`${t} IST allowed=${e}`,r.allowed===e&&!!r.phone===e,r)}
@@ -83,6 +86,22 @@ for(const [w,rows] of [['loan of another borrower',[row('Y1','y1'),row('D1','x1'
 r=await as(L1,`select * from existing_loans(array['D1','D2','nope'])`);ok('existing_loans shows own lender only',r.length===1&&r[0].borrower_ref==='r1',r)
 ok('lender sees own imports only',(await cnt(L1,'csv_imports'))===1&&(await cnt(L2,'csv_imports'))===1&&(await cnt(A1,'csv_imports'))===0)
 for(const f of [`import_loans('a','[]','[]')`,`existing_loans(array['D1'])`]){r=await as('',`select ${f}`,'anon');ok(`signed-out denied ${f.split('(')[0]}`,String(r).includes('denied'),r)}
+// lender dashboard
+const fn=async(id,f)=>as(id,`select * from ${f}`)
+r=(await fn(L1,'lender_summary()'))[0].lender_summary;const own=(await db.query(`select count(*)::int n,sum(outstanding_paise)::int o,count(*) filter(where assigned_agent_id is null)::int u from loans where org_id='${O1}'`)).rows[0]
+ok('totals match own loans',r.open_loans===own.n&&r.outstanding_paise===own.o&&r.unassigned_loans===own.u,r)
+const ll=async(id,a='')=>(await fn(id,`lender_loans(${a})`)).map(x=>x.loan_number)
+ok('loan list is own lender only',(await ll(L1)).length===own.n&&!(await ll(L1)).includes('D2'))
+ok('search by name and number',(await ll(L1,`p_search=>'NEW X'`)).join()==='X1,X2'&&(await ll(L1,`p_search=>'d3'`)).join()==='D3')
+ok('search treats % as text',(await ll(L1,`p_search=>'%'`)).length===0)
+ok('filters',(await ll(L1,`p_status=>'paused'`)).join()==='D1'&&(await ll(L1,`p_agent_id=>'${A3}'`)).join()==='D3'&&(await ll(L1,'p_unassigned=>true')).join()==='X1,X2'&&!(await ll(L1,'p_overdue=>true')).includes('D3'))
+r=await fn(L1,'lender_loans(p_limit=>1,p_offset=>1)');ok('pages keep the full count',r.length===1&&Number(r[0].total_count)===own.n,r)
+r=await fn(L1,'recent_contacts(100)');ok('recent contacts with dispute',r.length===total&&r.filter(x=>x.dispute_reason).length===1,r.length)
+ok('other lender sees no contacts',(await fn(L2,'recent_contacts()')).length===0)
+r=await asg(L1,[N3],null);ok('unassign removes agent access',r===1&&(await cnt(A3,'loans'))===0,r)
+await db.exec(`update profiles set active=false where id='${A3}'`);r=await asg(L1,[N3],A3);ok('deactivated agent cannot be assigned',String(r).startsWith('ERR'),r)
+await db.exec(`update loans set status='closed' where id='${N3}'`);ok('closed loans: not assignable, not in totals',(await asg(L1,[N3],A1))===0&&(await fn(L1,'lender_summary()'))[0].lender_summary.open_loans===own.n-1)
+for(const f of ['lender_summary()','lender_loans()','recent_contacts()',`assign_loans('{${N1}}',null)`]){r=await as('',`select ${f}`,'anon');ok(`signed-out denied ${f.split('(')[0]}`,String(r).includes('denied'),r)}
 await db.exec(`update profiles set active=false where id='${L1}'`);ok('deactivated login sees no loans',(await cnt(L1,'loans'))===0)
 console.log(`${n-bad}/${n} passed`)
 process.exit(bad?1:0)

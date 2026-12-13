@@ -17,7 +17,7 @@
 
 0. **Setup and login.** Next.js app, Supabase, one test login per role.
 1. **CSV upload.** The lender uploads a file, sees errors by row, then confirms. Good rows are imported and bad rows are skipped. Uploading the same loan number again updates its amounts and due date, but never its borrower, agent or status. Up to 1,000 rows per file. Columns: `borrower_ref, borrower_name, phone, loan_number, principal, outstanding, overdue, next_due_date`.
-2. **Lender dashboard.** Total outstanding, total overdue, a loan list with filters, agent assignment, recent contacts.
+2. **Lender dashboard.** Total outstanding, total overdue, a loan list with filters, agent assignment, pausing loans, recent contacts. Totals leave out closed loans. Every change of agent is logged.
 3. **Agent screen and contact-hours block.** The agent presses "Start contact". From 8:00 am until just before 7:00 pm IST, Duezy logs it and shows the number. At any other time it refuses, logs the refusal, and shows no number.
 4. **Borrower page and caller check.** Shows the borrower's loans, a box for the caller's code, and a log of every contact attempt with a Dispute button.
 5. **Installable app.** Add to home screen, with an offline message.
