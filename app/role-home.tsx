@@ -1,4 +1,5 @@
-import { signOut } from '@/app/login/actions'
+import type { ReactNode } from 'react'
+import { TopBar } from '@/app/top-bar'
 import { requireRole, type Role } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 
@@ -6,10 +7,11 @@ type Table = 'organizations' | 'profiles' | 'loans'
 
 // Starter home page for each role. The counts come through row-level
 // security, so they show what this login is really allowed to see.
-export async function RoleHome({ role, title, counts }: {
+export async function RoleHome({ role, title, counts, children }: {
   role: Role
   title: string
   counts: [label: string, table: Table][]
+  children?: ReactNode
 }) {
   const profile = await requireRole(role)
   const supabase = await createClient()
@@ -23,10 +25,7 @@ export async function RoleHome({ role, title, counts }: {
 
   return (
     <>
-      <header className="topbar">
-        <span className="brand">Duezy</span>
-        <form action={signOut}><button className="quiet">Sign out</button></form>
-      </header>
+      <TopBar />
       <main className="page">
         <h1>{title}</h1>
         <p className="muted">Signed in as {profile.full_name} ({role})</p>
@@ -35,6 +34,7 @@ export async function RoleHome({ role, title, counts }: {
             <div key={label}><dt>{label}</dt><dd>{count}</dd></div>
           ))}
         </dl>
+        {children}
       </main>
     </>
   )
