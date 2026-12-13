@@ -1,0 +1,76 @@
+:root {
+  --ink: #17233a;
+  --muted: #56627a;
+  --line: #cfd6e2;
+  --page: #f3f5f9;
+  --card: #ffffff;
+  --action: #1f4fa3;
+  --error: #a32020;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 0.5rem; }
+p { margin: 0 0 1rem; }
+
+.brand { font-weight: 700; font-size: 1.25rem; }
+.muted { color: var(--muted); }
+.error { color: var(--error); }
+
+.login { max-width: 24rem; margin: 0 auto; padding: 15vh 1.25rem 2rem; }
+.login form { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.login label { display: grid; gap: 0.25rem; font-weight: 600; }
+.login .error { margin: 0; }
+
+input {
+  font: inherit;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #7c879b;
+  border-radius: 6px;
+  background: var(--card);
+  color: inherit;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--action);
+  border-radius: 6px;
+  background: var(--action);
+  color: #fff;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.6; cursor: default; }
+button.quiet { background: transparent; color: var(--action); }
+
+:focus-visible { outline: 3px solid #e09b1a; outline-offset: 2px; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.25rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+
+.page { max-width: 48rem; margin: 0 auto; padding: 2rem 1.25rem; }
+
+.facts { margin: 1.5rem 0 0; border-top: 1px solid var(--line); }
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.facts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
