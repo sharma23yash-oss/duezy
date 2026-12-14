@@ -25,7 +25,7 @@ export type ParsedCsv = { problem: string } | { rows: LoanRow[]; errors: RowErro
 
 // Accepts 50000, 50000.50, 50,000 and 1,25,000, with or without a rupee sign.
 // Works on text, not decimals, so no paise are lost to rounding.
-function toPaise(text: string): number | null {
+export function toPaise(text: string): number | null {
   const value = text.replace(/^₹\s*/, '')
   if (!/^(\d+|\d{1,3}(,\d{2})*,\d{3}|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(value)) return null
   const [whole, fraction = ''] = value.replaceAll(',', '').split('.')

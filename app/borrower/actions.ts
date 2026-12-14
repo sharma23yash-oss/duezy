@@ -28,20 +28,19 @@ export async function checkCaller(typed: string): Promise<CallerResult> {
 }
 
 // Returns a message when something went wrong, or null when sent.
-export async function disputeContact(
-  attemptId: string, reason: keyof typeof DISPUTE_REASON, details: string,
+export async function sendDispute(
+  about: 'contact' | 'promise', id: string, reason: keyof typeof DISPUTE_REASON, details: string,
 ): Promise<string | null> {
   await requireRole('borrower')
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc('dispute_contact', {
-    p_attempt_id: attemptId,
-    p_reason: reason,
-    p_details: String(details).trim().slice(0, 1000),
-  })
+  const fields = { p_reason: reason, p_details: String(details).trim().slice(0, 1000) }
+  const { data, error } = about === 'promise'
+    ? await supabase.rpc('dispute_promise', { p_promise_id: id, ...fields })
+    : await supabase.rpc('dispute_contact', { p_attempt_id: id, ...fields })
   if (error) {
-    console.error('dispute_contact failed:', error.message)
+    console.error('Sending a dispute failed:', error.message)
     return 'Your dispute was not sent. Try again in a moment.'
   }
   revalidatePath('/borrower')
-  return data.disputed ? null : 'You have already disputed this contact.'
+  return data.disputed ? null : 'You have already disputed this.'
 }

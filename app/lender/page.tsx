@@ -7,6 +7,8 @@ import { formatIst, formatPaise } from '@/lib/format'
 import { CHANNEL, DISPUTE_REASON, DISPUTE_STATUS, OUTCOME, STATUS } from '@/lib/labels'
 import { createClient } from '@/lib/supabase/server'
 import { UUID } from '@/lib/uuid'
+import { PromiseSummary, SHOWN, type PromiseTotal } from './promise-summary'
+import type { PromiseRow } from './promises/types'
 import { LoanTable, type Agent, type Loan } from './loan-table'
 
 export const metadata = { title: 'Lender dashboard - Duezy' }
@@ -62,7 +64,7 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
   const filters = readFilters(await searchParams)
   const supabase = await createClient()
 
-  const [summaryResult, loansResult, agentsResult, contactsResult, disputesResult] = await Promise.all([
+  const [summaryResult, loansResult, agentsResult, contactsResult, disputesResult, promiseTotalsResult, ...promiseResults] = await Promise.all([
     supabase.rpc('lender_summary'),
     supabase.rpc('lender_loans', {
       p_search: filters.q,
@@ -76,14 +78,19 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
     supabase.from('profiles').select('id, full_name').eq('role', 'agent').eq('active', true).order('full_name'),
     supabase.rpc('recent_contacts', { p_limit: 10 }),
     supabase.from('contact_disputes').select('id', { count: 'exact' }).neq('status', 'resolved').limit(1),
+    supabase.rpc('lender_promise_totals'),
+    ...SHOWN.map((state) => supabase.rpc('lender_promises', { p_states: [state], p_limit: 5 })),
   ])
-  const failed = [summaryResult, loansResult, agentsResult, contactsResult, disputesResult].find((result) => result.error)
+  const failed = [
+    summaryResult, loansResult, agentsResult, contactsResult, disputesResult, promiseTotalsResult, ...promiseResults,
+  ].find((result) => result.error)
   if (failed) throw new Error(`Could not load the dashboard: ${failed.error?.message}`)
 
   const summary = summaryResult.data as Summary
   const loans = loansResult.data as Loan[]
   const agents = agentsResult.data as Agent[]
   const contacts = contactsResult.data as Contact[]
+  const promises = promiseResults.flatMap((result) => result.data as PromiseRow[])
 
   // For example, the last page emptied after its loans were assigned.
   if (!loans.length && filters.page > 1) redirect(linkTo({ ...filters, page: 1 }))
@@ -100,6 +107,7 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
         <div className="title-row">
           <h1>Lender dashboard</h1>
           <div className="bulk">
+            <Link href="/lender/promises">Promises</Link>
             <Link href="/lender/disputes">Disputes</Link>
             <Link className="button" href="/lender/upload">Upload loans</Link>
           </div>
@@ -113,6 +121,8 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
           <div><dt>Without an agent</dt><dd>{summary.unassigned_loans}</dd></div>
           <div><dt>Disputes to resolve</dt><dd>{disputesResult.count ?? 0}</dd></div>
         </dl>
+
+        <PromiseSummary totals={promiseTotalsResult.data as PromiseTotal[]} promises={promises} />
 
         <h2>Loans</h2>
         <Form className="filters" action="/lender" key={`filters ${here}`}>

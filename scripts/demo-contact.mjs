@@ -27,8 +27,9 @@ try {
   const contact = check(await db.rpc('start_contact', { p_loan_id: loan.id, p_channel: 'call' }), 'Starting the contact')
   if (contact.allowed) {
     check(
-      await db.from('contact_attempts').update({ outcome: 'spoke', notes: 'Made-up test contact' })
-        .eq('id', contact.attempt_id),
+      await db.rpc('record_outcome', {
+        p_attempt_id: contact.attempt_id, p_outcome: 'spoke', p_notes: 'Made-up test contact',
+      }),
       'Saving the outcome',
     )
     console.log('Contact allowed and logged. Refresh the lender dashboard to see it.')

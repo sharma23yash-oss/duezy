@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { requireRole } from '@/lib/auth'
 import type { CHANNEL, OUTCOME } from '@/lib/labels'
+import { toPaise } from '@/lib/loan-csv'
 import { createClient } from '@/lib/supabase/server'
 
 export type Contact = { attempt_id: string; phone: string; code: string; expires_at: string }
@@ -34,23 +35,38 @@ export async function startContact(loanId: string, channel: keyof typeof CHANNEL
   return { contact: { attempt_id, phone, code, expires_at } }
 }
 
+const NOT_SAVED: Record<string, string> = {
+  already_recorded: 'This outcome was already recorded.',
+  promise_needed: 'Enter the date and amount the borrower promised.',
+  date_past: 'The promised date cannot be in the past.',
+  amount_invalid: 'The promised amount must be more than zero.',
+  amount_too_high: 'The promised amount is more than the outstanding balance.',
+}
+
 // Returns a message when something went wrong, or null when saved.
 export async function saveOutcome(
   attemptId: string, outcome: keyof typeof OUTCOME, notes: string,
+  promise: { date: string; amount: string } | null,
 ): Promise<string | null> {
   await requireRole('agent')
   if (outcome === 'pending') return 'Choose an outcome.'
+  const amount = promise ? toPaise(String(promise.amount).trim()) : null
+  if (promise && !/^\d{4}-\d{2}-\d{2}$/.test(String(promise.date))) return NOT_SAVED.promise_needed
+  if (promise && amount === null) return 'Enter the amount in rupees, such as 5000 or 5000.50.'
+
   const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('contact_attempts')
-    .update({ outcome, notes: String(notes).trim().slice(0, 1000) || null })
-    .eq('id', attemptId)
-    .eq('outcome', 'pending')
-    .select('id')
+  const { data, error } = await supabase.rpc('record_outcome', {
+    p_attempt_id: attemptId,
+    p_outcome: outcome,
+    p_notes: String(notes).trim().slice(0, 1000),
+    p_promised_on: promise?.date ?? null,
+    p_amount_paise: amount,
+  })
   if (error) {
     console.error('Saving outcome failed:', error.message)
     return 'The outcome was not saved. Try again in a moment.'
   }
+  if (!data.saved) return NOT_SAVED[data.reason] ?? 'The outcome was not saved.'
   revalidatePath('/agent', 'layout')
-  return data.length ? null : 'This outcome was already recorded.'
+  return null
 }

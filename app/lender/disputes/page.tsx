@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { TopBar } from '@/app/top-bar'
 import { requireRole } from '@/lib/auth'
-import { formatIst } from '@/lib/format'
-import { CHANNEL, DISPUTE_REASON, DISPUTE_STATUS, OUTCOME } from '@/lib/labels'
+import { formatDate, formatIst, formatPaise } from '@/lib/format'
+import { CHANNEL, DISPUTE_REASON, DISPUTE_STATUS, OUTCOME, PROMISE_DISPUTE_REASON } from '@/lib/labels'
 import { createClient } from '@/lib/supabase/server'
 import { AnswerForm } from './answer-form'
 
@@ -26,8 +26,14 @@ type Dispute = {
   borrower_name: string
   loan_number: string
   agent_name: string
+  promised_on: string | null
+  promise_amount_paise: number | null
   total_count: number
 }
+
+// Promise disputes use fewer reasons, worded from the borrower's side.
+const reasonFor = ({ reason, promised_on }: Dispute) =>
+  promised_on ? { ...DISPUTE_REASON, ...PROMISE_DISPUTE_REASON }[reason] : DISPUTE_REASON[reason]
 
 function linkTo(resolved: boolean, page = 1) {
   const params = new URLSearchParams()
@@ -64,7 +70,7 @@ export default async function DisputesPage({ searchParams }: PageProps<'/lender/
       <main className="page narrow">
         <p><Link href="/lender">Back to dashboard</Link></p>
         <h1>Disputes</h1>
-        <p className="muted">Contacts that borrowers told you were wrong. Agents cannot see this page.</p>
+        <p className="muted">Contacts and promises that borrowers told you were wrong. Agents cannot see this page.</p>
         <nav className="tabs" aria-label="Dispute lists">
           <Link href={linkTo(false)} aria-current={resolved ? undefined : 'page'}>To resolve</Link>
           <Link href={linkTo(true)} aria-current={resolved ? 'page' : undefined}>Resolved</Link>
@@ -78,10 +84,15 @@ export default async function DisputesPage({ searchParams }: PageProps<'/lender/
               {disputes.map((dispute) => (
                 <li key={dispute.id}>
                   <div className="loan">
-                    <strong>{DISPUTE_REASON[dispute.reason]}</strong>
+                    <strong>{reasonFor(dispute)}</strong>
                     <span className="nowrap">{DISPUTE_STATUS[dispute.status]}</span>
                   </div>
                   <div>{dispute.borrower_name}, loan {dispute.loan_number}</div>
+                  {dispute.promised_on && dispute.promise_amount_paise !== null && (
+                    <div>
+                      About the promise to pay {formatPaise(dispute.promise_amount_paise)} by {formatDate(dispute.promised_on)}
+                    </div>
+                  )}
                   <div className="muted">
                     {CHANNEL[dispute.channel]} by {dispute.agent_name}, {formatIst(dispute.started_at)}.
                     {' '}Outcome: {OUTCOME[dispute.outcome]}

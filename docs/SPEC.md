@@ -9,8 +9,8 @@
 | Role | Can do | Cannot do |
 |---|---|---|
 | Admin (you) | Create lenders and logins; see contact and audit logs | Browse borrower records, loans or phone numbers |
-| Lender | Upload CSV; see own loans, agents and contact history; assign loans; pause a loan; reply to disputes and resolve them | See another lender's data; look up phone numbers in Duezy |
-| Agent | See assigned loans; start a contact; record the outcome | See unassigned loans; get a phone number outside contact hours |
+| Lender | Upload CSV; see own loans, agents and contact history; assign loans; pause a loan; reply to disputes and resolve them; confirm whether promises to pay were kept | See another lender's data; look up phone numbers in Duezy |
+| Agent | See assigned loans; start a contact; record the outcome, with the date and amount of any promise to pay; see today's follow-ups | See unassigned loans; get a phone number outside contact hours |
 | Borrower | See own loans; check a caller's code; see every contact attempt on their loans and dispute one | See agent notes or anyone else's loans |
 
 ## Features, in build order
@@ -41,6 +41,16 @@ The database enforces it using its own clock, so changing a phone's time or bypa
 The borrower sees the time, channel, agent, lender, loan and outcome of every contact Duezy allowed. Refused attempts are not shown, because no contact took place. Each contact can be disputed once, with a reason and optional details. The lender and admin see disputes; the agent does not, so a borrower can report one safely.
 
 The lender can reply once and mark the dispute resolved, but not resolve it without a reply. Neither can be undone. The borrower sees the reply and one of three statuses: Waiting for lender, Lender replied, or Resolved.
+
+## How promises to pay work
+
+When an agent records "Promised to pay", they must enter a date (today or later, in IST) and an amount (above zero, up to the outstanding balance). Neither can be changed afterwards.
+
+- **Lender:** sees promises due today, upcoming, to confirm and broken, with totals. Only the lender marks a promise kept, partly kept (with the amount received) or broken, and can correct a mistake. Every mark is logged.
+- **To confirm:** a promise whose date has passed is not called broken until the lender says so, because the payment may have arrived. Partly kept and broken are available only after the promised day ends.
+- **Agent:** sees promises due today on loans assigned to them now. A follow-up does not bypass contact hours or a paused loan.
+- **Borrower:** sees the date, amount and result, and can dispute each promise once. The lender answers it like any other dispute. Agents do not see it.
+- **Admin:** does not see promises, because they are loan data.
 
 ## Not in v1
 

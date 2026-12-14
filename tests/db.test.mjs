@@ -53,12 +53,11 @@ const c3=await call(A1,N1);await clock('2026-12-14 12:10:00');ok('expired fails'
 for(let i=0;i<2;i++)await ver(B1,'x')
 const c4=await call(A1,N1);r=await ver(B1,c4.code);ok('locked after 5 wrong',r.reason==='too_many_attempts',r)
 await clock('2026-12-14 12:26:00');const c5=await call(A1,N1);ok('unlocks after 15 min',(await ver(B1,c5.code)).verified)
-r=await as(A1,`update contact_attempts set outcome='spoke' where id='${c5.attempt_id}' returning id`);ok('agent records outcome',r.length===1,r)
+r=(await as(A1,`select record_outcome('${c5.attempt_id}','spoke','private note') x`))[0].x;ok('agent records outcome',r.saved===true,r)
 ok('borrower sees no contact notes',(await cnt(B1,'contact_attempts'))===0)
 ok('borrower sees only own lender',(await cnt(B1,'organizations'))===1)
 ok('admin sees contact log',(await cnt(AD,'contact_attempts'))>0)
 // contact log and disputes
-await as(A1,`update contact_attempts set notes='private note' where id='${c5.attempt_id}'`)
 const total=(await db.query(`select count(*)::int n from contact_attempts where loan_id='${N1}'`)).rows[0].n
 r=await as(B1,'select * from my_contact_log()');ok('borrower sees every contact on their loan',r.length===total&&total>0,r)
 ok('log hides agent notes',!JSON.stringify(r).includes('private note'))
@@ -127,6 +126,63 @@ ok('reply and resolve are logged',(await cnt(L1,"audit_log where action in ('dis
 await db.exec(`update contact_disputes set reply=null,replied_at=null,replied_by=null,resolved_at=null,resolved_by=null`)
 r=await ans(L1,'Sorry',true);ok('reply and resolve together',r.saved===true&&(await logged()).dispute_status==='resolved',r)
 for(const f of ['lender_disputes()',`answer_dispute('${did}','x',true)`,'my_contact_log()','recent_contacts()']){r=await as('',`select ${f}`,'anon');ok(`signed-out still denied ${f.split('(')[0]}`,String(r).includes('denied'),r)}
+// promises to pay
+await db.exec(`update loans set status='active' where id='${N1}'`)
+const rec=async(id,a,o,on='null',amt='null',notes='null')=>{const r=await as(id,`select record_outcome('${a}','${o}',${notes},${on==='null'?on:`'${on}'`},${amt}) x`);return Array.isArray(r)?r[0].x:r}
+const start=async()=>(await call(A1,N1)).attempt_id
+const oc=async a=>(await db.query(`select outcome,notes from contact_attempts where id='${a}'`)).rows[0]
+await clock('2026-12-14 12:30:00');const pa=await start()
+for(const [w,on,amt,why] of [['no date','null',100,'promise_needed'],['no amount','2026-12-14','null','promise_needed'],['yesterday','2026-12-13',100,'date_past'],['zero amount','2026-12-14',0,'amount_invalid'],['above outstanding','2026-12-14',401,'amount_too_high']]){r=await rec(A1,pa,'promised_to_pay',on,amt);ok(`promise refused: ${w}`,r.reason===why&&(await oc(pa)).outcome==='pending',r)}
+r=await as(A1,`update contact_attempts set outcome='promised_to_pay' where id='${pa}'`);ok('outcome cannot be written directly',String(r).includes('denied'),r)
+for(const [w,id] of [['other agent',A2],['lender',L1],['borrower',B1],['admin',AD]]){r=await rec(id,pa,'spoke');ok(`${w} cannot record an outcome`,String(r).startsWith('ERR'),r)}
+r=await rec(A1,pa,'promised_to_pay','2026-12-14',400,`'private promise note'`);ok('promise saved: today, full balance',r.saved===true&&(await oc(pa)).outcome==='promised_to_pay',r)
+r=await rec(A1,pa,'spoke');ok('saved outcome is final',r.reason==='already_recorded',r)
+const pb=await start();await rec(A1,pb,'promised_to_pay','2026-12-16',150)
+const pc=await start();r=await rec(A1,pc,'spoke','2026-12-20',100);ok('other outcomes make no promise',r.saved===true&&(await cnt(L1,'promises'))===2,r)
+const pid=async a=>(await db.query(`select id from promises where contact_attempt_id='${a}'`)).rows[0].id,P1=await pid(pa),P2=await pid(pb)
+for(const [w,id,e] of [['lender',L1,2],['other lender',L2,0],['assigned agent',A1,2],['other agent',A2,0],['borrower (uses my_promises)',B1,0],['admin',AD,0]]) ok(`${w} sees ${e} promises`,(await cnt(id,'promises'))===e)
+for(const [w,id] of [['lender',L1],['agent',A1],['borrower',B1]]) for(const q of [`update promises set result='kept'`,`insert into promises(org_id) values('${O1}')`,'delete from promises']){r=await as(id,q);ok(`${w} cannot ${q.split(' ')[0]} promises directly`,String(r).includes('denied'),r)}
+const st=async(id,...s)=>(await as(id,`select * from lender_promises(array['${s.join("','")}'])`)).map(x=>x.id)
+const tot=async id=>Object.fromEntries((await as(id,'select * from lender_promise_totals()')).map(x=>[x.state,[Number(x.promise_count),Number(x.amount_paise),Number(x.received_paise)]]))
+ok('due today and upcoming',(await st(L1,'today')).join()===P1&&(await st(L1,'upcoming')).join()===P2)
+r=await tot(L1);ok('totals by state',r.today.join()==='1,400,0'&&r.upcoming.join()==='1,150,0',r)
+for(const [w,id] of [['other lender',L2],['agent',A1],['borrower',B1],['admin',AD]]) ok(`${w} gets no lender promise lists`,(await st(id,'today','upcoming')).length===0&&Object.keys(await tot(id)).length===0)
+const fu=async id=>(await as(id,'select * from agent_follow_ups()')).map(x=>x.promise_id).join()
+ok('agent follow-ups: today only',(await fu(A1))===P1)
+for(const [w,id] of [['other agent',A2],['lender',L1],['borrower',B1]]) ok(`${w} gets no follow-ups`,(await fu(id))==='')
+await db.exec(`update profiles set active=true where id='${A3}'`);await asg(L1,[N1],A3);ok('follow-up moves with the loan',(await fu(A1))===''&&(await fu(A3))===P1&&(await cnt(A1,'promises'))===0);await asg(L1,[N1],A1)
+await as(L1,`update loans set status='paused' where id='${N1}'`);r=await call(A1,N1);ok('a promise does not bypass pause',r.reason==='loan_not_active',r);ok('paused loan stays in follow-ups, marked paused',(await as(A1,'select * from agent_follow_ups()'))[0].loan_status==='paused');await as(L1,`update loans set status='active' where id='${N1}'`)
+await clock('2026-12-14 20:00:00');r=await call(A1,N1);ok('a promise does not bypass contact hours',r.reason==='outside_hours',r)
+const mark=async(id,p,res,amt='null')=>{const r=await as(id,`select mark_promise('${p}',${res?`'${res}'`:'null'},${amt}) x`);return Array.isArray(r)?r[0].x:r}
+for(const [w,id] of [['other lender',L2],['agent',A1],['borrower',B1],['admin',AD]]){r=await mark(id,P1,'kept');ok(`${w} cannot confirm payment`,String(r).startsWith('ERR'),r)}
+await clock('2026-12-14 23:59:59');ok('still due today at 11:59 pm IST',(await st(L1,'today')).join()===P1)
+for(const x of ['broken','partly_kept']){r=await mark(L1,P1,x,100);ok(`cannot mark ${x} before the day ends`,r.reason==='too_early',r)}
+await clock('2026-12-15 00:00:00');ok('date passed at midnight IST, not broken by itself',(await st(L1,'to_confirm')).join()===P1&&(await st(L1,'broken')).length===0&&(await fu(A1))==='')
+for(const x of [0,400,'null']){r=await mark(L1,P1,'partly_kept',x);ok(`partly kept refused with ${x}`,r.reason==='received_invalid',r)}
+r=await mark(L1,P1,'partly_kept',250);ok('partly kept',r.saved===true&&(await tot(L1)).partly_kept.join()==='1,400,250',r)
+r=await mark(L1,P1,'broken');ok('lender can correct to broken',r.saved===true&&(await tot(L1)).broken.join()==='1,400,0',r)
+r=await mark(L1,P2,'kept');ok('can be kept early',r.saved===true&&(await tot(L1)).kept.join()==='1,150,150',r)
+r=await mark(L1,P2,null);ok('mark can be cleared',r.saved===true&&(await st(L1,'upcoming')).join()===P2,r)
+ok('every mark is logged',(await cnt(L1,"audit_log where action='promise_marked'"))===4)
+ok('balance is not changed by marking',Number((await db.query(`select outstanding_paise o from loans where id='${N1}'`)).rows[0].o)===400)
+r=await as(B1,'select *,promised_on::text d from my_promises()');ok('borrower sees date, amount and result',r.length===2&&r[1].d==='2026-12-14'&&Number(r[1].amount_paise)===400&&r[1].result==='broken',r)
+ok('borrower promises hide agent notes',!JSON.stringify(r).includes('private promise note'))
+for(const [w,id] of [['other borrower',B2],['lender',L1],['agent',A1],['admin',AD]]) ok(`${w} gets no borrower promises`,(await as(id,'select * from my_promises()')).length===0)
+const dp=async(id,p,why='did_not_happen')=>{const r=await as(id,`select dispute_promise('${p}','${why}',' I never said this ') x`);return Array.isArray(r)?r[0].x:r}
+for(const [w,id] of [['other borrower',B2],['agent',A1],['lender',L1]]){r=await dp(id,P1);ok(`${w} cannot dispute a promise`,String(r).startsWith('ERR'),r)}
+r=await dp(B1,P1,'abusive');ok('promise dispute needs a fitting reason',String(r).startsWith('ERR'),r)
+r=await dp(B1,P1);ok('borrower can dispute a promise',r.disputed===true,r)
+r=await dp(B1,P1);ok('second promise dispute refused',r.reason==='already_disputed',r)
+ok('promise dispute is not shown as a contact dispute',!(await as(B1,'select * from my_contact_log()')).find(x=>x.attempt_id===pa).disputed_at&&!(await as(L1,'select * from recent_contacts(100)')).find(x=>x.id===pa).dispute_status)
+r=await disp(B1,pa);ok('the contact can still be disputed separately',r.disputed===true,r)
+r=await disp(B1,pa);ok('but only once',r.reason==='already_disputed',r)
+ok('contact log still has one row per contact',(await as(B1,'select * from my_contact_log()')).length===(await db.query(`select 1 from contact_attempts where loan_id='${N1}'`)).rows.length)
+r=(await listed(L1)).filter(x=>x.promised_on);ok('lender sees the promise dispute',r.length===1&&r[0].details==='I never said this'&&Number(r[0].promise_amount_paise)===400,r)
+r=await as(L1,`select answer_dispute('${r[0].id}','We will check',true) x`);ok('lender can answer it',r[0].x.saved===true,r)
+r=(await as(B1,'select * from my_promises()')).find(x=>x.promise_id===P1);ok('borrower sees the answer',r.dispute_status==='resolved'&&r.dispute_reply==='We will check',r)
+ok('lender list shows disputed promise',(await as(L1,`select * from lender_promises(array['broken'])`))[0].dispute_status==='resolved')
+ok('agent sees no promise disputes',(await cnt(A1,'contact_disputes'))===0)
+for(const f of [`record_outcome('${pa}','spoke')`,'lender_promise_totals()',`lender_promises(array['today'])`,'agent_follow_ups()',`mark_promise('${P1}','kept')`,`dispute_promise('${P1}','other')`,'my_promises()','lender_disputes()']){r=await as('',`select ${f}`,'anon');ok(`signed-out denied ${f.split('(')[0]} `,String(r).includes('denied'),r)}
 await db.exec(`update profiles set active=false where id='${L1}'`);ok('deactivated login sees no loans',(await cnt(L1,'loans'))===0)
 console.log(`${n-bad}/${n} passed`)
 process.exit(bad?1:0)

@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { TopBar } from '@/app/top-bar'
 import { requireRole } from '@/lib/auth'
-import { formatDate, formatIst, formatPaise } from '@/lib/format'
-import { CHANNEL, OUTCOME, STATUS } from '@/lib/labels'
+import { formatDate, formatIst, formatPaise, todayIst } from '@/lib/format'
+import { CHANNEL, OUTCOME, PROMISE_STATE, STATUS } from '@/lib/labels'
 import { createClient } from '@/lib/supabase/server'
 import { UUID } from '@/lib/uuid'
 import { ContactPanel } from './contact-panel'
@@ -29,6 +29,13 @@ type Attempt = {
   notes: string | null
 }
 
+type Promised = {
+  contact_attempt_id: string
+  promised_on: string
+  amount_paise: number
+  result: 'kept' | 'partly_kept' | 'broken' | null
+}
+
 export default async function AgentLoanPage({ params }: PageProps<'/agent/loans/[id]'>) {
   await requireRole('agent')
   const { id } = await params
@@ -44,7 +51,7 @@ export default async function AgentLoanPage({ params }: PageProps<'/agent/loans/
   if (error) throw new Error(`Could not load the loan: ${error.message}`)
   if (!loan) notFound()
 
-  const [borrower, attempts, hours] = await Promise.all([
+  const [borrower, attempts, hours, promised] = await Promise.all([
     supabase.from('borrowers').select('full_name').eq('id', loan.borrower_id).maybeSingle<{ full_name: string }>(),
     supabase
       .from('contact_attempts')
@@ -54,8 +61,17 @@ export default async function AgentLoanPage({ params }: PageProps<'/agent/loans/
       .limit(20)
       .returns<Attempt[]>(),
     supabase.rpc('is_contact_allowed', { p_at: new Date().toISOString() }),
+    supabase
+      .from('promises')
+      .select('contact_attempt_id, promised_on, amount_paise, result')
+      .eq('loan_id', id)
+      .returns<Promised[]>(),
   ])
-  if (borrower.error || attempts.error || hours.error) throw new Error('Could not load the loan details')
+  if (borrower.error || attempts.error || hours.error || promised.error) {
+    throw new Error('Could not load the loan details')
+  }
+  const promises = new Map(promised.data.map((promise) => [promise.contact_attempt_id, promise]))
+  const today = todayIst()
 
   return (
     <>
@@ -90,19 +106,26 @@ export default async function AgentLoanPage({ params }: PageProps<'/agent/loans/
           <p className="muted">You have not contacted this borrower yet.</p>
         ) : (
           <ul className="rows">
-            {attempts.data.map((attempt) => (
+            {attempts.data.map((attempt) => {
+              const promise = promises.get(attempt.id)
+              return (
               <li key={attempt.id}>
                 <strong>{CHANNEL[attempt.channel]}</strong>, {formatIst(attempt.started_at)}
                 {attempt.outcome === 'pending' ? (
-                  <OutcomeForm attemptId={attempt.id} />
+                  <OutcomeForm attemptId={attempt.id} today={today} outstandingPaise={loan.outstanding_paise} />
                 ) : (
                   <>
-                    <div>{OUTCOME[attempt.outcome]}</div>
+                    <div>
+                      {OUTCOME[attempt.outcome]}
+                      {promise && ` ${formatPaise(promise.amount_paise)} by ${formatDate(promise.promised_on)}`}
+                    </div>
+                    {promise?.result && <div className="muted">Lender marked this: {PROMISE_STATE[promise.result]}</div>}
                     {attempt.notes && <p className="notes">{attempt.notes}</p>}
                   </>
                 )}
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </main>

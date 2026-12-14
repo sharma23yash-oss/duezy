@@ -22,6 +22,15 @@ type Loan = {
   total_count: number
 }
 
+type FollowUp = {
+  promise_id: string
+  loan_id: string
+  borrower_name: string
+  loan_number: string
+  loan_status: keyof typeof STATUS
+  amount_paise: number
+}
+
 function linkTo(q: string, page: number) {
   const params = new URLSearchParams()
   if (q) params.set('q', q)
@@ -39,13 +48,15 @@ export default async function AgentPage({ searchParams }: PageProps<'/agent'>) {
   // The same list function as the lender dashboard. For an agent, row-level
   // security narrows it to the loans assigned to them.
   const supabase = await createClient()
-  const [loansResult, pendingResult] = await Promise.all([
+  const [loansResult, pendingResult, followUpsResult] = await Promise.all([
     supabase.rpc('lender_loans', { p_search: q, p_limit: PAGE_SIZE, p_offset: (page - 1) * PAGE_SIZE }),
     supabase.from('contact_attempts').select('loan_id').eq('outcome', 'pending').returns<{ loan_id: string }[]>(),
+    supabase.rpc('agent_follow_ups'),
   ])
-  if (loansResult.error || pendingResult.error) throw new Error('Could not load your loans')
+  if (loansResult.error || pendingResult.error || followUpsResult.error) throw new Error('Could not load your loans')
 
   const loans = loansResult.data as Loan[]
+  const followUps = followUpsResult.data as FollowUp[]
   if (!loans.length && page > 1) redirect(linkTo(q, 1))
   const needsOutcome = new Set(pendingResult.data.map((attempt) => attempt.loan_id))
   const total = loans[0]?.total_count ?? 0
@@ -56,8 +67,29 @@ export default async function AgentPage({ searchParams }: PageProps<'/agent'>) {
     <>
       <TopBar />
       <main className="page narrow">
-        <h1>Assigned loans</h1>
-        <p className="muted">Signed in as {profile.full_name}. Largest overdue amount first.</p>
+        <h1>Your work today</h1>
+        <p className="muted">Signed in as {profile.full_name}.</p>
+
+        <h2>Follow up today</h2>
+        {followUps.length === 0 ? (
+          <p className="muted">No borrower on your loans promised to pay today.</p>
+        ) : (
+          <ul className="rows">
+            {followUps.map((followUp) => (
+              <li className="loan" key={followUp.promise_id}>
+                <div>
+                  <Link href={`/agent/loans/${followUp.loan_id}`}>{followUp.borrower_name}</Link>
+                  <div className="muted">{followUp.loan_number}</div>
+                  {followUp.loan_status !== 'active' && <div>{STATUS[followUp.loan_status]}</div>}
+                </div>
+                <div className="num"><strong>{formatPaise(followUp.amount_paise)}</strong> promised today</div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <h2>Assigned loans</h2>
+        <p className="muted">Largest overdue amount first.</p>
 
         <Form className="filters" action="/agent" key={q}>
           <label>

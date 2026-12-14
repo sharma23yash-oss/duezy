@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useTransition, type FormEvent } from 'react'
-import { DISPUTE_REASON } from '@/lib/labels'
-import { disputeContact } from './actions'
+import { DISPUTE_REASON, PROMISE_DISPUTE_REASON } from '@/lib/labels'
+import { sendDispute } from './actions'
 
-export function DisputeForm({ attemptId }: { attemptId: string }) {
+export function DisputeForm({ about, id }: { about: 'contact' | 'promise'; id: string }) {
   const [open, setOpen] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -14,8 +14,8 @@ export function DisputeForm({ attemptId }: { attemptId: string }) {
     const form = new FormData(event.currentTarget)
     startTransition(async () => {
       try {
-        setProblem(await disputeContact(
-          attemptId, form.get('reason') as keyof typeof DISPUTE_REASON, String(form.get('details')),
+        setProblem(await sendDispute(
+          about, id, form.get('reason') as keyof typeof DISPUTE_REASON, String(form.get('details')),
         ))
       } catch {
         setProblem('We lost the connection. Refresh the page to see whether your dispute was sent.')
@@ -23,7 +23,14 @@ export function DisputeForm({ attemptId }: { attemptId: string }) {
     })
   }
 
-  if (!open) return <button className="quiet" onClick={() => setOpen(true)}>Dispute</button>
+  const reasons = about === 'promise' ? PROMISE_DISPUTE_REASON : DISPUTE_REASON
+  if (!open) {
+    return (
+      <button className="quiet" onClick={() => setOpen(true)}>
+        {about === 'promise' ? 'Dispute this promise' : 'Dispute'}
+      </button>
+    )
+  }
 
   return (
     <form className="outcome" onSubmit={submit}>
@@ -31,7 +38,7 @@ export function DisputeForm({ attemptId }: { attemptId: string }) {
         What was wrong?
         <select name="reason" defaultValue="" required autoFocus>
           <option value="" disabled>Choose a reason</option>
-          {Object.entries(DISPUTE_REASON).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(reasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
       <label>
