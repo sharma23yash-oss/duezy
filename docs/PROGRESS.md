@@ -16,7 +16,7 @@ All v1 features are built. Version 1 is not finished until the tests below pass.
 - **Outcomes:** the agent's outcome is saved.
 - **Pausing a loan:** the agent cannot start a contact until it is resumed.
 
-- **Agents cannot see disputes or replies:** checked with a real agent session against a real dispute and reply, through tables, joins, functions and pages (`npm run check:agent`). No leak was found. Run it again after the newest migration.
+- **Agents cannot see disputes or replies:** checked with a real agent session against a real dispute and reply, through tables, joins, functions and pages (`npm run check:agent`). No leak was found.
 
 ## Not yet tested on real Supabase
 
@@ -30,11 +30,11 @@ These pass local tests only, except the app install, which has no automated test
   - A promise for today shows under Follow up today, and on the lender dashboard with totals.
   - The lender marks it kept. The borrower sees the date, amount and result, and can dispute it.
   - The next day, a promise left unmarked shows under To confirm, and can be marked partly kept or broken.
-- [ ] Dispute pause and contact limits. First run `supabase/migrations/20261214060000_dispute_pause_and_contact_limits.sql`. The lender dashboard needs it. Then:
+- [ ] **Browser tests pending: dispute pause, contact limits and agent access.** The migration is in place on the real project, and `npm run check:agent` passed there on 14 December 2026 with nothing skipped. Still to do by hand:
   - Between 8 am and 7 pm IST, the agent starts a contact. A second one the same day is refused, on any loan of that borrower.
   - The borrower disputes the contact. The loan shows Paused, "Dispute needs a reply" to the lender, and only Paused to the agent.
   - The lender pauses the loan too, then replies. It stays paused, "By you", until the lender resumes it.
-  - `npm run check:agent` passes with nothing skipped.
+  - Signed in as the agent, opening `/lender/disputes` leads back to the agent page.
 - [ ] Installable app: install it on a computer, and see the offline message.
 - [ ] Installable app on a phone. This needs the app to be online at an https address.
 
@@ -50,12 +50,13 @@ These pass local tests only, except the app install, which has no automated test
 
 ## Next
 
-1. Run the new migration and finish the tests above.
-2. Build the admin screens.
+1. Finish the browser tests above.
+2. Turn off public sign-ups in Supabase, then deploy the demo by following [DEPLOY.md](DEPLOY.md). Nothing is deployed yet.
+3. Build the admin screens.
 
 ## Remember
 
-- Run each new file in `supabase/migrations/` once in the Supabase SQL Editor. The first six are done. Still to run: `20261214060000_dispute_pause_and_contact_limits.sql`.
+- Run each new file in `supabase/migrations/` once in the Supabase SQL Editor. All seven so far are done.
 - Keys stay in `.env.local`, which git ignores.
 - The code is backed up in a private GitHub repository.
 - If `public/offline.html` changes, change the version in `public/sw.js` too.

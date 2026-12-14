@@ -12,6 +12,10 @@ Dues made easy: loan collections for Indian lenders. See [the v1 spec](docs/SPEC
 6. `npm run seed` creates the test logins and made-up loans.
 7. `npm run dev`, then open http://localhost:3000
 
+## Put it online
+
+See [the deployment steps](docs/DEPLOY.md). Demo data only.
+
 ## Test logins
 
 All use `TEST_USER_PASSWORD` from `.env.local`.

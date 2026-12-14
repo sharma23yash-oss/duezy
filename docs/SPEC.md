@@ -69,7 +69,7 @@ Payments, real SMS, WhatsApp or calls, call recording, native apps, languages ot
 ## Free-tier limits
 
 - **Borrower login:** phone OTP needs a paid SMS provider, so test borrowers use email and password.
-- **Hosting:** Vercel's free plan is for non-commercial use. It suits a demo, not a paying lender.
+- **Hosting:** Vercel's free plan is for personal or non-commercial use only. It suits a personal demo, not a paying lender or business use.
 - **Supabase:** free projects pause after about a week without activity.
 
 ## Before real borrower data
