@@ -10,6 +10,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test:csv": "node --test tests/csv.test.mjs",
     "test:db": "node tests/db.test.mjs",
+    "check:agent": "node --env-file=.env.local scripts/check-agent-access.mjs",
     "seed": "node --env-file=.env.local scripts/seed.mjs",
     "demo:contact": "node --env-file=.env.local scripts/demo-contact.mjs"
   },

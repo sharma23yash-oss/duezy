@@ -9,7 +9,8 @@ import { createClient } from '@/lib/supabase/server'
 import { UUID } from '@/lib/uuid'
 import { PromiseSummary, SHOWN, type PromiseTotal } from './promise-summary'
 import type { PromiseRow } from './promises/types'
-import { LoanTable, type Agent, type Loan } from './loan-table'
+import { LimitsForm } from './limits-form'
+import { LoanTable, type Agent, type Loan, type PauseReason } from './loan-table'
 
 export const metadata = { title: 'Lender dashboard - Duezy' }
 
@@ -22,6 +23,7 @@ type Summary = {
   outstanding_paise: number
   overdue_paise: number
 }
+type Limits = { daily_contact_limit: number; weekly_contact_limit: number }
 type Contact = {
   id: string
   started_at: string
@@ -64,7 +66,7 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
   const filters = readFilters(await searchParams)
   const supabase = await createClient()
 
-  const [summaryResult, loansResult, agentsResult, contactsResult, disputesResult, promiseTotalsResult, ...promiseResults] = await Promise.all([
+  const [summaryResult, loansResult, agentsResult, contactsResult, disputesResult, promiseTotalsResult, limitsResult, ...promiseResults] = await Promise.all([
     supabase.rpc('lender_summary'),
     supabase.rpc('lender_loans', {
       p_search: filters.q,
@@ -79,10 +81,12 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
     supabase.rpc('recent_contacts', { p_limit: 10 }),
     supabase.from('contact_disputes').select('id', { count: 'exact' }).neq('status', 'resolved').limit(1),
     supabase.rpc('lender_promise_totals'),
+    // Row-level security returns only the lender's own organization.
+    supabase.from('organizations').select('daily_contact_limit, weekly_contact_limit').single<Limits>(),
     ...SHOWN.map((state) => supabase.rpc('lender_promises', { p_states: [state], p_limit: 5 })),
   ])
   const failed = [
-    summaryResult, loansResult, agentsResult, contactsResult, disputesResult, promiseTotalsResult, ...promiseResults,
+    summaryResult, loansResult, agentsResult, contactsResult, disputesResult, promiseTotalsResult, limitsResult, ...promiseResults,
   ].find((result) => result.error)
   if (failed) throw new Error(`Could not load the dashboard: ${failed.error?.message}`)
 
@@ -94,6 +98,12 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
 
   // For example, the last page emptied after its loans were assigned.
   if (!loans.length && filters.page > 1) redirect(linkTo({ ...filters, page: 1 }))
+
+  const paused = loans.filter((loan) => loan.status === 'paused').map((loan) => loan.id)
+  const pausesResult = paused.length ? await supabase.rpc('lender_pause_reasons', { p_loan_ids: paused }) : null
+  if (pausesResult?.error) throw new Error(`Could not load the dashboard: ${pausesResult.error.message}`)
+  const pauses = (pausesResult?.data ?? []) as PauseReason[]
+  const limits = limitsResult.data as Limits
 
   const total = loans[0]?.total_count ?? 0
   const first = (filters.page - 1) * PAGE_SIZE + 1
@@ -159,7 +169,7 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
           </p>
         ) : (
           <>
-            <LoanTable key={`loans ${here}`} loans={loans} agents={agents} />
+            <LoanTable key={`loans ${here}`} loans={loans} agents={agents} pauses={pauses} />
             <nav className="pager" aria-label="Loan pages">
               <span>Showing {first} to {first + loans.length - 1} of {total}</span>
               {filters.page > 1 && <Link href={linkTo({ ...filters, page: filters.page - 1 })}>Previous</Link>}
@@ -169,6 +179,13 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
             </nav>
           </>
         )}
+
+        <h2>Contact limits</h2>
+        <p className="muted">
+          The most times one borrower can be contacted, across all their loans with you. Every contact counts,
+          including unanswered ones. Days start at midnight and weeks on Monday, IST.
+        </p>
+        <LimitsForm daily={limits.daily_contact_limit} weekly={limits.weekly_contact_limit} />
 
         <h2>Recent contacts</h2>
         {contacts.length === 0 ? (

@@ -9,8 +9,8 @@
 | Role | Can do | Cannot do |
 |---|---|---|
 | Admin (you) | Create lenders and logins; see contact and audit logs | Browse borrower records, loans or phone numbers |
-| Lender | Upload CSV; see own loans, agents and contact history; assign loans; pause a loan; reply to disputes and resolve them; confirm whether promises to pay were kept | See another lender's data; look up phone numbers in Duezy |
-| Agent | See assigned loans; start a contact; record the outcome, with the date and amount of any promise to pay; see today's follow-ups | See unassigned loans; get a phone number outside contact hours |
+| Lender | Upload CSV; see own loans, agents and contact history; assign loans; pause a loan; set contact limits; reply to disputes and resolve them; confirm whether promises to pay were kept | See another lender's data; look up phone numbers in Duezy |
+| Agent | See assigned loans; start a contact; record the outcome, with the date and amount of any promise to pay; see today's follow-ups | See unassigned loans; get a phone number outside contact hours, on a paused loan or above the contact limits; see disputes or lender replies |
 | Borrower | See own loans; check a caller's code; see every contact attempt on their loans and dispute one | See agent notes or anyone else's loans |
 
 ## Features, in build order
@@ -34,6 +34,10 @@ The caller gives the code, never the borrower. Borrowers should not learn to rea
 
 The database enforces it using its own clock, so changing a phone's time or bypassing the screen does not help. No user can look up phone numbers directly.
 
+### Contact limits
+
+Each lender sets how many times one borrower can be contacted per day and per week, across all the borrower's loans with that lender. The default is 1 per day and 3 per week; the most is 10 and 70. Days start at midnight IST and weeks on Monday. Every contact Duezy allowed counts, on any channel, by any agent, answered or not. A refusal is logged and shows no number.
+
 **Limit:** Duezy cannot stop an agent who has already seen a number from dialling it later on their own phone, or a lender from using their original CSV. Closing that gap needs calls routed through a paid telephony provider.
 
 ## How the contact log and disputes work
@@ -41,6 +45,12 @@ The database enforces it using its own clock, so changing a phone's time or bypa
 The borrower sees the time, channel, agent, lender, loan and outcome of every contact Duezy allowed. Refused attempts are not shown, because no contact took place. Each contact can be disputed once, with a reason and optional details. The lender and admin see disputes; the agent does not, so a borrower can report one safely.
 
 The lender can reply once and mark the dispute resolved, but not resolve it without a reply. Neither can be undone. The borrower sees the reply and one of three statuses: Waiting for lender, Lender replied, or Resolved.
+
+### Dispute pause
+
+A dispute about a contact or a promise pauses contact on that loan until the lender replies to it. With several disputes, every one needs a reply. Resolving is not required. The lender's own pause is separate: a reply never removes it, and resuming never removes a dispute pause.
+
+An agent sees only "Paused", whatever the cause. They could still guess from the timing, since a loan may become paused soon after they contact the borrower.
 
 ## How promises to pay work
 

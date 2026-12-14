@@ -70,7 +70,8 @@ export default async function DisputesPage({ searchParams }: PageProps<'/lender/
       <main className="page narrow">
         <p><Link href="/lender">Back to dashboard</Link></p>
         <h1>Disputes</h1>
-        <p className="muted">Contacts and promises that borrowers told you were wrong. Agents cannot see this page.</p>
+        <p className="muted">Contacts and promises that borrowers told you were wrong. Agents cannot see this page.
+          Contact on a loan is paused until you reply to its disputes.</p>
         <nav className="tabs" aria-label="Dispute lists">
           <Link href={linkTo(false)} aria-current={resolved ? undefined : 'page'}>To resolve</Link>
           <Link href={linkTo(true)} aria-current={resolved ? 'page' : undefined}>Resolved</Link>

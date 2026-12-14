@@ -12,6 +12,8 @@ export type StartResult = { contact: Contact } | { refused: string }
 const REFUSED: Record<string, string> = {
   outside_hours: 'Contact refused. Borrowers can be contacted only from 8 am to 7 pm IST. This attempt was logged.',
   loan_not_active: 'Contact refused. This loan is paused or closed.',
+  daily_limit: 'Contact refused. This borrower has reached the daily contact limit, counting all their loans with your lender. Try again tomorrow. This attempt was logged.',
+  weekly_limit: 'Contact refused. This borrower has reached the weekly contact limit, counting all their loans with your lender. Try again from Monday. This attempt was logged.',
   no_phone: 'Contact refused. This borrower has no phone number. Ask your lender to add one.',
 }
 

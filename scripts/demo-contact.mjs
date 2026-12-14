@@ -36,7 +36,9 @@ try {
   } else if (contact.reason === 'outside_hours') {
     console.log('Contact refused: it is outside 8 am to 7 pm IST. The block works. Try again during those hours.')
   } else if (contact.reason === 'loan_not_active') {
-    console.log('Contact refused: the loan is paused or closed. Resume it on the dashboard, then try again.')
+    console.log('Contact refused: the loan is paused or closed. On the dashboard, resume it or reply to its dispute, then try again.')
+  } else if (contact.reason === 'daily_limit' || contact.reason === 'weekly_limit') {
+    console.log(`Contact refused: the ${contact.reason === 'daily_limit' ? 'daily' : 'weekly'} contact limit is reached. The limit works.`)
   } else {
     console.log(`Contact refused: ${contact.reason}`)
   }

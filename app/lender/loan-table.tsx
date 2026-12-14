@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 import { formatDate, formatPaise } from '@/lib/format'
 import { STATUS } from '@/lib/labels'
-import { assignLoans, setPaused, type BulkResult } from './actions'
+import { assignLoans, setPaused } from './actions'
 
 export type Loan = {
   id: string
@@ -16,16 +16,19 @@ export type Loan = {
   agent_name: string | null
   total_count: number
 }
+export type PauseReason = { loan_id: string; by_lender: boolean; by_dispute: boolean }
 export type Agent = { id: string; full_name: string }
 
 const NOBODY = 'nobody'
+const countLoans = (count: number) => `${count} ${count === 1 ? 'loan' : 'loans'}`
 
-export function LoanTable({ loans, agents }: { loans: Loan[]; agents: Agent[] }) {
+export function LoanTable({ loans, agents, pauses }: { loans: Loan[]; agents: Agent[]; pauses: PauseReason[] }) {
   const [selected, setSelected] = useState<string[]>([])
   const [agent, setAgent] = useState('')
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null)
   const [pending, startTransition] = useTransition()
 
+  const reasons = new Map(pauses.map((pause) => [pause.loan_id, pause]))
   const everyId = loans.map((loan) => loan.id)
   const allSelected = selected.length === loans.length
 
@@ -33,13 +36,15 @@ export function LoanTable({ loans, agents }: { loans: Loan[]; agents: Agent[] })
     setSelected(selected.includes(id) ? selected.filter((other) => other !== id) : [...selected, id])
   }
 
-  function run(work: () => Promise<BulkResult>, describe: (loans: string) => string) {
+  function run<Result extends { count: number }>(
+    work: () => Promise<Result | { problem: string }>, describe: (loans: string, result: Result) => string,
+  ) {
     setMessage(null)
     startTransition(async () => {
       try {
         const result = await work()
         if ('problem' in result) return setMessage({ text: result.problem, bad: true })
-        setMessage({ text: describe(`${result.count} ${result.count === 1 ? 'loan' : 'loans'}`) })
+        setMessage({ text: describe(countLoans(result.count), result) })
         setSelected([])
       } catch {
         setMessage({ text: 'We lost the connection. Check the list before trying again.', bad: true })
@@ -73,7 +78,9 @@ export function LoanTable({ loans, agents }: { loans: Loan[]; agents: Agent[] })
         >Pause</button>
         <button
           className="quiet" disabled={idle}
-          onClick={() => run(() => setPaused(selected, false), (count) => `${count} active.`)}
+          onClick={() => run(() => setPaused(selected, false), (count, { held }) => (
+            held ? `Your own pause is off. ${countLoans(held)} will stay paused until you reply to the dispute.` : `${count} active.`
+          ))}
         >Resume</button>
       </div>
       <div aria-live="polite">
@@ -109,7 +116,11 @@ export function LoanTable({ loans, agents }: { loans: Loan[]; agents: Agent[] })
                 <td className="num">{formatPaise(loan.overdue_paise)}</td>
                 <td className="nowrap">{loan.next_due_date ? formatDate(loan.next_due_date) : 'Not given'}</td>
                 <td>{loan.agent_name ?? <span className="muted">No agent</span>}</td>
-                <td>{STATUS[loan.status]}</td>
+                <td>
+                  {STATUS[loan.status]}
+                  {reasons.get(loan.id)?.by_lender && <div className="muted">By you</div>}
+                  {reasons.get(loan.id)?.by_dispute && <div className="muted">Dispute needs a reply</div>}
+                </td>
               </tr>
             ))}
           </tbody>

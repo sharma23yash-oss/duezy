@@ -70,6 +70,7 @@ function DisputeNotice({ dispute, lender, reasons }: {
         <div className="reply">
           Status: <strong>{DISPUTE_STATUS[dispute.dispute_status]}</strong>
           {dispute.dispute_resolved_at && `, ${formatIst(dispute.dispute_resolved_at)}`}
+          {dispute.dispute_status === 'open' && <div>Contact about this loan is paused until {lender} replies.</div>}
         </div>
       )}
     </div>

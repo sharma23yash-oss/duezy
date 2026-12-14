@@ -19,7 +19,7 @@ export function ContactPanel({ loanId }: { loanId: string }) {
     if (!contact) return
     const timer = setTimeout(() => {
       setContact(null)
-      setMessage('The code has expired. Start a new contact if you still need to reach the borrower.')
+      setMessage('The code has expired. A new contact counts towards the borrower’s daily and weekly limits.')
     }, CODE_LIFETIME)
     return () => clearTimeout(timer)
   }, [contact])
