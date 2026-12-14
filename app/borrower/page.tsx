@@ -1,7 +1,7 @@
 import { TopBar } from '@/app/top-bar'
 import { requireRole } from '@/lib/auth'
 import { formatDate, formatIst, formatPaise } from '@/lib/format'
-import { CHANNEL, DISPUTE_REASON, OUTCOME, STATUS } from '@/lib/labels'
+import { CHANNEL, DISPUTE_REASON, DISPUTE_STATUS, OUTCOME, STATUS } from '@/lib/labels'
 import { createClient } from '@/lib/supabase/server'
 import { CallerCheck } from './caller-check'
 import { DisputeForm } from './dispute-form'
@@ -28,6 +28,10 @@ type Contact = {
   dispute_reason: keyof typeof DISPUTE_REASON | null
   dispute_details: string | null
   disputed_at: string | null
+  dispute_status: keyof typeof DISPUTE_STATUS | null
+  dispute_reply: string | null
+  dispute_replied_at: string | null
+  dispute_resolved_at: string | null
 }
 
 // The shared labels are written for lenders and agents.
@@ -102,6 +106,19 @@ export default async function BorrowerPage() {
                     <strong>You disputed this: {DISPUTE_REASON[contact.dispute_reason]}</strong>
                     <div>{formatIst(contact.disputed_at)}</div>
                     {contact.dispute_details && <p className="notes">{contact.dispute_details}</p>}
+                    {contact.dispute_reply && contact.dispute_replied_at && (
+                      <div className="reply">
+                        <strong>Reply from {contact.lender_name}</strong>
+                        <div>{formatIst(contact.dispute_replied_at)}</div>
+                        <p className="notes">{contact.dispute_reply}</p>
+                      </div>
+                    )}
+                    {contact.dispute_status && (
+                      <div className="reply">
+                        Status: <strong>{DISPUTE_STATUS[contact.dispute_status]}</strong>
+                        {contact.dispute_resolved_at && `, ${formatIst(contact.dispute_resolved_at)}`}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="dispute"><DisputeForm attemptId={contact.attempt_id} /></div>

@@ -102,6 +102,31 @@ r=await asg(L1,[N3],null);ok('unassign removes agent access',r===1&&(await cnt(A
 await db.exec(`update profiles set active=false where id='${A3}'`);r=await asg(L1,[N3],A3);ok('deactivated agent cannot be assigned',String(r).startsWith('ERR'),r)
 await db.exec(`update loans set status='closed' where id='${N3}'`);ok('closed loans: not assignable, not in totals',(await asg(L1,[N3],A1))===0&&(await fn(L1,'lender_summary()'))[0].lender_summary.open_loans===own.n-1)
 for(const f of ['lender_summary()','lender_loans()','recent_contacts()',`assign_loans('{${N1}}',null)`]){r=await as('',`select ${f}`,'anon');ok(`signed-out denied ${f.split('(')[0]}`,String(r).includes('denied'),r)}
+// dispute replies
+const did=(await db.query('select id from contact_disputes')).rows[0].id
+const ans=async(id,reply,resolve=false)=>{const r=await as(id,`select answer_dispute('${did}',${reply===null?'null':`'${reply}'`},${resolve}) x`);return Array.isArray(r)?r[0].x:r}
+const logged=async()=>(await as(B1,'select * from my_contact_log()')).find(x=>x.disputed_at)
+const listed=async(id,a='')=>as(id,`select * from lender_disputes(${a})`)
+r=await listed(L1);ok('lender reads the borrower details',r.length===1&&r[0].details==='called twice'&&r[0].borrower_name==='New r1'&&r[0].agent_name==='Agent One'&&r[0].status==='open',r)
+for(const [w,id] of [['other lender',L2],['agent',A1],['borrower',B1],['admin',AD]]){r=await listed(id);ok(`${w} gets empty dispute list`,r.length===0,r);r=await ans(id,'hello',true);ok(`${w} cannot answer`,String(r).startsWith('ERR'),r)}
+r=await as(L1,`update contact_disputes set reply='x' where id='${did}'`);ok('lender cannot write disputes directly',String(r).includes('denied'),r)
+ok('borrower sees open',(await logged()).dispute_status==='open')
+r=await ans(L1,null,true);ok('cannot resolve without a reply',r.reason==='reply_needed',r)
+r=await ans(L1,' \n ',true);ok('blank reply refused',r.reason==='reply_needed',r)
+r=await ans(L1,'x'.repeat(1001));ok('long reply refused',String(r).startsWith('ERR'),r)
+r=await ans(L1,' We spoke to the agent ');ok('lender can reply',r.saved===true,r)
+r=await logged();ok('borrower sees the reply',r.dispute_status==='replied'&&r.dispute_reply==='We spoke to the agent'&&!!r.dispute_replied_at&&!r.dispute_resolved_at,r)
+r=await ans(L1,'changed');ok('reply cannot be changed',r.reason==='already_replied',r)
+r=await ans(L1,null,true);ok('lender can resolve after replying',r.saved===true,r)
+r=await logged();ok('borrower sees resolved, reply kept',r.dispute_status==='resolved'&&r.dispute_reply==='We spoke to the agent'&&!!r.dispute_resolved_at,r)
+r=await ans(L1,'again',true);ok('resolved dispute is final',r.reason==='already_resolved',r)
+ok('resolved moves to the resolved list',(await listed(L1)).length===0&&(await listed(L1,'true')).length===1)
+r=(await fn(L1,'recent_contacts(100)')).filter(x=>x.dispute_status);ok('recent contacts show the status',r.length===1&&r[0].dispute_status==='resolved',r)
+ok('agent still sees no disputes',(await cnt(A1,'contact_disputes'))===0)
+ok('reply and resolve are logged',(await cnt(L1,"audit_log where action in ('dispute_replied','dispute_resolved')"))===2)
+await db.exec(`update contact_disputes set reply=null,replied_at=null,replied_by=null,resolved_at=null,resolved_by=null`)
+r=await ans(L1,'Sorry',true);ok('reply and resolve together',r.saved===true&&(await logged()).dispute_status==='resolved',r)
+for(const f of ['lender_disputes()',`answer_dispute('${did}','x',true)`,'my_contact_log()','recent_contacts()']){r=await as('',`select ${f}`,'anon');ok(`signed-out still denied ${f.split('(')[0]}`,String(r).includes('denied'),r)}
 await db.exec(`update profiles set active=false where id='${L1}'`);ok('deactivated login sees no loans',(await cnt(L1,'loans'))===0)
 console.log(`${n-bad}/${n} passed`)
 process.exit(bad?1:0)

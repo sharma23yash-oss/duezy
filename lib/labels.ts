@@ -15,3 +15,4 @@ export const DISPUTE_REASON = {
   wrong_details: 'Wrong details',
   other: 'Other',
 }
+export const DISPUTE_STATUS = { open: 'Waiting for lender', replied: 'Lender replied', resolved: 'Resolved' }

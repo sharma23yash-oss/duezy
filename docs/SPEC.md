@@ -9,7 +9,7 @@
 | Role | Can do | Cannot do |
 |---|---|---|
 | Admin (you) | Create lenders and logins; see contact and audit logs | Browse borrower records, loans or phone numbers |
-| Lender | Upload CSV; see own loans, agents and contact history; assign loans; pause a loan | See another lender's data; look up phone numbers in Duezy |
+| Lender | Upload CSV; see own loans, agents and contact history; assign loans; pause a loan; reply to disputes and resolve them | See another lender's data; look up phone numbers in Duezy |
 | Agent | See assigned loans; start a contact; record the outcome | See unassigned loans; get a phone number outside contact hours |
 | Borrower | See own loans; check a caller's code; see every contact attempt on their loans and dispute one | See agent notes or anyone else's loans |
 
@@ -40,6 +40,8 @@ The database enforces it using its own clock, so changing a phone's time or bypa
 
 The borrower sees the time, channel, agent, lender, loan and outcome of every contact Duezy allowed. Refused attempts are not shown, because no contact took place. Each contact can be disputed once, with a reason and optional details. The lender and admin see disputes; the agent does not, so a borrower can report one safely.
 
+The lender can reply once and mark the dispute resolved, but not resolve it without a reply. Neither can be undone. The borrower sees the reply and one of three statuses: Waiting for lender, Lender replied, or Resolved.
+
 ## Not in v1
 
 Payments, real SMS, WhatsApp or calls, call recording, native apps, languages other than English, automated reminders.
@@ -59,5 +61,5 @@ Have a lawyer check the current RBI recovery rules and the DPDP Act. The 8 am to
 - All four test logins see only what the table above allows.
 - A 500-row CSV imports, with bad rows reported by number.
 - Contact is refused at 7:59 am and 7:00 pm IST, and allowed at 8:00 am and 6:59 pm.
-- A borrower sees every contact on their own loans, can dispute one, and never sees agent notes.
+- A borrower sees every contact on their own loans, can dispute one and see its status, and never sees agent notes.
 - A genuine code verifies once; wrong, reused and expired codes fail.

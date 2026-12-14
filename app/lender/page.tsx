@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { TopBar } from '@/app/top-bar'
 import { requireRole } from '@/lib/auth'
 import { formatIst, formatPaise } from '@/lib/format'
-import { CHANNEL, DISPUTE_REASON, OUTCOME, STATUS } from '@/lib/labels'
+import { CHANNEL, DISPUTE_REASON, DISPUTE_STATUS, OUTCOME, STATUS } from '@/lib/labels'
 import { createClient } from '@/lib/supabase/server'
 import { UUID } from '@/lib/uuid'
 import { LoanTable, type Agent, type Loan } from './loan-table'
@@ -29,6 +29,7 @@ type Contact = {
   loan_number: string
   agent_name: string
   dispute_reason: keyof typeof DISPUTE_REASON | null
+  dispute_status: keyof typeof DISPUTE_STATUS | null
 }
 
 // Reads the filters from the address bar, ignoring anything unexpected.
@@ -61,7 +62,7 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
   const filters = readFilters(await searchParams)
   const supabase = await createClient()
 
-  const [summaryResult, loansResult, agentsResult, contactsResult] = await Promise.all([
+  const [summaryResult, loansResult, agentsResult, contactsResult, disputesResult] = await Promise.all([
     supabase.rpc('lender_summary'),
     supabase.rpc('lender_loans', {
       p_search: filters.q,
@@ -74,8 +75,9 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
     }),
     supabase.from('profiles').select('id, full_name').eq('role', 'agent').eq('active', true).order('full_name'),
     supabase.rpc('recent_contacts', { p_limit: 10 }),
+    supabase.from('contact_disputes').select('id', { count: 'exact' }).neq('status', 'resolved').limit(1),
   ])
-  const failed = [summaryResult, loansResult, agentsResult, contactsResult].find((result) => result.error)
+  const failed = [summaryResult, loansResult, agentsResult, contactsResult, disputesResult].find((result) => result.error)
   if (failed) throw new Error(`Could not load the dashboard: ${failed.error?.message}`)
 
   const summary = summaryResult.data as Summary
@@ -97,7 +99,10 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
       <main className="page">
         <div className="title-row">
           <h1>Lender dashboard</h1>
-          <Link className="button" href="/lender/upload">Upload loans</Link>
+          <div className="bulk">
+            <Link href="/lender/disputes">Disputes</Link>
+            <Link className="button" href="/lender/upload">Upload loans</Link>
+          </div>
         </div>
 
         <dl className="totals">
@@ -106,6 +111,7 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
           <div><dt>Open loans</dt><dd>{summary.open_loans}</dd></div>
           <div><dt>Loans overdue</dt><dd>{summary.overdue_loans}</dd></div>
           <div><dt>Without an agent</dt><dd>{summary.unassigned_loans}</dd></div>
+          <div><dt>Disputes to resolve</dt><dd>{disputesResult.count ?? 0}</dd></div>
         </dl>
 
         <h2>Loans</h2>
@@ -173,9 +179,14 @@ export default async function LenderPage({ searchParams }: PageProps<'/lender'>)
                     <td>{CHANNEL[contact.channel]}</td>
                     <td>{OUTCOME[contact.outcome]}</td>
                     <td>
-                      {contact.dispute_reason
-                        ? <strong className="error">{DISPUTE_REASON[contact.dispute_reason]}</strong>
-                        : <span className="muted">None</span>}
+                      {contact.dispute_reason && contact.dispute_status ? (
+                        <>
+                          <strong className={contact.dispute_status === 'resolved' ? undefined : 'error'}>
+                            {DISPUTE_REASON[contact.dispute_reason]}
+                          </strong>
+                          <div className="muted">{DISPUTE_STATUS[contact.dispute_status]}</div>
+                        </>
+                      ) : <span className="muted">None</span>}
                     </td>
                   </tr>
                 ))}
